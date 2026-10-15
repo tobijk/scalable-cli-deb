@@ -1,0 +1,3 @@
+# Lets the GitHub-only README live in the packaging repository without
+# dpkg-source treating it as a change to the upstream sources.
+extend-diff-ignore = "^\.github/"

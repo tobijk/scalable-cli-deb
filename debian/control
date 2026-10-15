@@ -10,10 +10,13 @@ Rules-Requires-Root: no
 Package: scalable-cli
 Architecture: amd64 arm64
 Depends: ${shlibs:Depends}, ${misc:Depends}
-Description: Scalable Capital command line interface (official binary)
+Description: Scalable Capital CLI, repackaged from the official release
  The sc command line client for the Scalable Capital broker, aimed at
  developers, automation and AI agents.
  .
  This package contains the unmodified binary from the official upstream
  GitHub release. The release checksums are verified against Scalable
  Capital's pinned minisign key at build time.
+ .
+ This is not an official package. It is not affiliated with or endorsed
+ by Scalable Capital.

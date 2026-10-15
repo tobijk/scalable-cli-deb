@@ -7,6 +7,10 @@ Nothing is compiled: upstream says that only binaries distributed by
 Scalable Capital are official, and building from source would need a Rust
 toolchain far newer than Debian's and about 370 vendored crates.
 
+This is not an official package. It is not affiliated with or endorsed by
+Scalable Capital. Upstream treats packages from third-party package
+managers as not distributed by Scalable Capital.
+
 The repository only contains debian/. The orig tarball holds the release
 assets exactly as published:
 
