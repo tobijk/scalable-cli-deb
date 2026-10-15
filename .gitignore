@@ -1,0 +1,10 @@
+/sc-v*
+/build/
+/build-checksum.txt
+
+/debian/.debhelper/
+/debian/scalable-cli/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper.log

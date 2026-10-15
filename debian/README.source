@@ -1,0 +1,37 @@
+scalable-cli for Debian
+=======================
+
+This package repackages the official, signed release binaries of the
+Scalable Capital CLI (https://github.com/ScalableCapital/scalable-cli).
+Nothing is compiled: upstream says that only binaries distributed by
+Scalable Capital are official, and building from source would need a Rust
+toolchain far newer than Debian's and about 370 vendored crates.
+
+The repository only contains debian/. The orig tarball holds the release
+assets exactly as published:
+
+  sc-vX.Y.Z-SHA256SUMS               checksum manifest
+  sc-vX.Y.Z-SHA256SUMS.minisig       minisign signature of the manifest
+  sc-vX.Y.Z-linux-x86_64-gnu.tar.gz  binary for amd64
+  sc-vX.Y.Z-linux-aarch64-gnu.tar.gz binary for arm64
+
+Trust anchor: debian/upstream/minisign.pub, the release signing key as
+pinned in the upstream README. Every build verifies the manifest's
+signature against it, and the tarball for the build architecture against
+the manifest. If Scalable Capital rotates the key, update that file
+deliberately, and only after checking the new key through a channel other
+than the release itself.
+
+Importing a new release
+-----------------------
+
+  debian/import-release           # list releases and the packaged version
+  debian/import-release X.Y.Z     # download, verify, create orig tarball,
+                                  # add a changelog entry if X.Y.Z is new
+  dpkg-buildpackage -us -uc       # amd64; build on arm64 for arm64
+
+The build fails with a clear message if debian/changelog and the release
+files in the tree belong to different versions.
+
+Requirements: curl, minisign, python3 and devscripts (dch) for the import,
+plus debhelper and minisign for the build.

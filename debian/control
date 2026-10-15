@@ -1,0 +1,19 @@
+Source: scalable-cli
+Section: utils
+Priority: optional
+Maintainer: Tobias Koch <tobias.koch@gmail.com>
+Build-Depends: debhelper-compat (= 13), minisign
+Standards-Version: 4.6.2
+Homepage: https://github.com/ScalableCapital/scalable-cli
+Rules-Requires-Root: no
+
+Package: scalable-cli
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Scalable Capital command line interface (official binary)
+ The sc command line client for the Scalable Capital broker, aimed at
+ developers, automation and AI agents.
+ .
+ This package contains the unmodified binary from the official upstream
+ GitHub release. The release checksums are verified against Scalable
+ Capital's pinned minisign key at build time.

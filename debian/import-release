@@ -1,0 +1,122 @@
+#!/bin/bash
+#
+# Download an official Scalable CLI release, verify it, and turn it into
+# the orig tarball of this package. Run from the top of the repository:
+#
+#   debian/import-release           # list the available releases
+#   debian/import-release 1.2.0     # import a release
+#
+# The verified assets are also copied into the working tree (they are
+# gitignored), so that dpkg-buildpackage can run directly in the checkout.
+# If the imported version is newer than the one in debian/changelog, a
+# changelog entry is added. Re-importing the packaged version leaves the
+# changelog alone; importing an older version is refused.
+#
+
+set -euo pipefail
+
+REPO="ScalableCapital/scalable-cli"
+ARCHES="x86_64 aarch64"
+
+if [ ! -f debian/upstream/minisign.pub ]; then
+    echo "Run this script from the top of the repository." >&2
+    exit 1
+fi
+
+packaged_version="$(dpkg-parsechangelog -S Version)"
+packaged_upstream="$(echo "$packaged_version" | sed 's/^[0-9]*://; s/-.*//')"
+
+list_releases() {
+    echo "Available releases of ${REPO}:"
+
+    curl -fsSL -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/${REPO}/releases?per_page=100" \
+    | python3 -c '
+import json
+import sys
+
+for release in json.load(sys.stdin):
+    if release.get("draft"):
+        continue
+    print("  {:<10} {}{}".format(
+        release["tag_name"].removeprefix("v"),
+        (release.get("published_at") or "")[:10],
+        "  (pre-release)" if release.get("prerelease") else ""
+    ))
+'
+
+    echo "Packaged: ${packaged_version} (debian/changelog)"
+}
+
+if [ $# -eq 0 ]; then
+    list_releases
+    exit 0
+fi
+
+if [ $# -ne 1 ] || [[ ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: $0 [<version>], e.g. $0 1.1.0" >&2
+    exit 1
+fi
+
+version="$1"
+
+if dpkg --compare-versions "$version" lt "$packaged_upstream"; then
+    echo "Refusing to import ${version}: debian/changelog already has" \
+         "${packaged_version}." >&2
+    exit 1
+fi
+
+tag="v${version}"
+checksums="sc-${tag}-SHA256SUMS"
+orig="../scalable-cli_${version}.orig.tar.gz"
+
+assets="${checksums} ${checksums}.minisig"
+for arch in $ARCHES; do
+    assets="${assets} sc-${tag}-linux-${arch}-gnu.tar.gz"
+done
+
+workdir="$(mktemp -d)"
+trap 'rm -rf "$workdir"' EXIT
+
+srcdir="${workdir}/scalable-cli-${version}"
+mkdir "$srcdir"
+
+for asset in $assets; do
+    echo "Downloading ${asset}"
+    curl -fsSL -R -o "${srcdir}/${asset}" \
+        "https://github.com/${REPO}/releases/download/${tag}/${asset}"
+done
+
+minisign -V -p debian/upstream/minisign.pub \
+    -m "${srcdir}/${checksums}" -x "${srcdir}/${checksums}.minisig"
+
+for arch in $ARCHES; do
+    asset="sc-${tag}-linux-${arch}-gnu.tar.gz"
+    if ! grep -qF "  ${asset}" "${srcdir}/${checksums}"; then
+        echo "${asset} is not listed in ${checksums}" >&2
+        exit 1
+    fi
+    (cd "$srcdir" && grep -F "  ${asset}" "$checksums" | sha256sum -c -)
+done
+
+tar -C "$workdir" --sort=name --owner=0 --group=0 --numeric-owner \
+    -cf - "scalable-cli-${version}" | gzip -n > "$orig"
+
+rm -f sc-v*
+for asset in $assets; do
+    cp -p "${srcdir}/${asset}" .
+done
+
+echo
+echo "Created ${orig} and copied the assets into the working tree."
+
+if dpkg --compare-versions "$version" gt "$packaged_upstream"; then
+    export DEBEMAIL="${DEBEMAIL:-$(sed -n 's/^Maintainer: //p' debian/control)}"
+    dch --newversion "${version}-1" --distribution unstable \
+        "New upstream release."
+    echo "Added changelog entry ${version}-1."
+else
+    echo "debian/changelog already has ${packaged_version}, left unchanged."
+fi
+
+echo "Next: dpkg-buildpackage -us -uc"

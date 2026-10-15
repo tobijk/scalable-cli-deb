@@ -1,0 +1,5 @@
+scalable-cli (1.1.0-1) unstable; urgency=low
+
+  * Initial release, repackaging the official v1.1.0 binaries.
+
+ -- Tobias Koch <tobias.koch@gmail.com>  Fri, 16 Oct 2026 01:10:21 +0300

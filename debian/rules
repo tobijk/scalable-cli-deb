@@ -1,0 +1,69 @@
+#!/usr/bin/make -f
+
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+
+ifeq ($(DEB_HOST_ARCH),amd64)
+    SC_ARCH = x86_64
+else ifeq ($(DEB_HOST_ARCH),arm64)
+    SC_ARCH = aarch64
+else
+    $(error Unsupported architecture $(DEB_HOST_ARCH))
+endif
+
+# Upstream versions are plain X.Y.Z, so everything from the first dash on
+# is Debian revision, including any stamp a build server appends (1.1.0-1
+# becomes e.g. 1.1.0-1+261016011000-ab12). An epoch is stripped first.
+UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version \
+                        | sed 's/^[0-9]*://; s/-.*//')
+
+TAG       = v$(UPSTREAM_VERSION)
+CHECKSUMS = sc-$(TAG)-SHA256SUMS
+ASSET     = sc-$(TAG)-linux-$(SC_ARCH)-gnu
+PKG       = debian/scalable-cli
+DOC_DIR   = $(PKG)/usr/share/doc/scalable-cli
+
+%:
+	dh $@
+
+# The source tree holds the release assets exactly as published (see
+# debian/import-release). First make sure they belong to the version in
+# debian/changelog; otherwise the verification below would only fail with
+# a confusing "file not found". Then verify them on every build: the
+# checksum manifest against Scalable Capital's pinned minisign key, the
+# tarball against the manifest. The grep guards against a manifest that
+# does not list the asset, which sha256sum -c would accept as empty.
+override_dh_auto_build:
+	@found=$$(ls sc-v*-SHA256SUMS 2>/dev/null \
+	          | sed 's/^sc-v//; s/-SHA256SUMS$$//' | tr '\n' ' '); \
+	if [ "$$found" != "$(UPSTREAM_VERSION) " ]; then \
+	    found=$${found% }; \
+	    echo "ERROR: debian/changelog says $(UPSTREAM_VERSION), but the" \
+	         "tree contains release files for: $${found:-none}" >&2; \
+	    echo "       Run debian/import-release $(UPSTREAM_VERSION)." >&2; \
+	    exit 1; \
+	fi
+	minisign -V -p debian/upstream/minisign.pub \
+	    -m $(CHECKSUMS) -x $(CHECKSUMS).minisig
+	grep -F "  $(ASSET).tar.gz" $(CHECKSUMS) > build-checksum.txt
+	sha256sum -c build-checksum.txt
+	mkdir -p build
+	tar -C build -xzf $(ASSET).tar.gz
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 0755 build/$(ASSET)/sc $(PKG)/usr/bin/sc
+	install -d $(DOC_DIR)
+	cp -a build/$(ASSET)/THIRD_PARTY_NOTICES.md \
+	      build/$(ASSET)/DEPENDENCY_LICENSES.csv \
+	      build/$(ASSET)/third_party_licenses \
+	      $(DOC_DIR)/
+
+# Ship the binary byte for byte as released. Upstream already strips it,
+# and rewriting it would break comparison with the published checksums.
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_auto_clean:
+	rm -rf build build-checksum.txt
