@@ -39,3 +39,13 @@ files in the tree belong to different versions.
 
 Requirements: curl, minisign, python3 and devscripts (dch) for the import,
 plus debhelper and minisign for the build.
+
+Building on the Aeltra build system
+-----------------------------------
+
+The build system (debian-build-package) builds from a git checkout, which
+holds no release files. It runs debian/prepare-sources.sh first, which
+installs curl and minisign in the build container and runs the import for
+the version in debian/changelog, so every build downloads and verifies
+the release files itself. The orig tarball the build system then packs
+from the tree holds them, as a local one does.
